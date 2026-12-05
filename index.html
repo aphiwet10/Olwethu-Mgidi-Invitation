@@ -226,6 +226,34 @@ footer.end .inner{padding-block:64px calc(64px + env(safe-area-inset-bottom,0px)
 footer.end .script{font-size:52px;color:var(--ochre);line-height:1}
 footer.end .eyebrow{color:var(--on-dark-muted)}
 footer.end p{font-style:italic;color:var(--on-dark)}
+/* ---------- CREATOR CREDIT ---------- */
+.creator-credit{
+  margin-top:22px;
+  padding-top:14px;
+  border-top:1px solid rgba(226,176,105,.35);
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:4px;
+  font-size:11px;
+  letter-spacing:.08em;
+  color:rgba(255,246,232,.68);
+  line-height:1.5;
+}
+
+.creator-credit strong{
+  font-size:13px;
+  letter-spacing:.12em;
+  text-transform:uppercase;
+  color:var(--ochre);
+  font-weight:600;
+}
+
+.creator-credit a{
+  color:rgba(255,246,232,.82);
+  text-decoration:none;
+  letter-spacing:.06em;
+}
 
 @media (max-width:380px){
   .notes{grid-template-columns:1fr}
@@ -457,6 +485,14 @@ body{ max-width: var(--invite-width); margin: 0 auto; min-height: 100vh; box-sha
     <p class="eyebrow">Umgidi · KwaVice · Gqeberha</p>
     <div class="diamond"><span></span></div>
     <p>Siyabulela · We give thanks</p>
+
+    <!-- Creator Credit -->
+    <div class="creator-credit">
+      <span>Digital experience crafted by</span>
+      <strong>Aphiwe Tini</strong>
+      <a href="tel:0814320047">Contact: 081 432 0047</a>
+    </div>
+
   </div></div>
 </footer>
 
