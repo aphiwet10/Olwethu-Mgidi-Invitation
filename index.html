@@ -237,6 +237,33 @@ footer.end p{font-style:italic;color:var(--on-dark)}
   *{transition-duration:.01ms!important;transition-delay:0s!important;animation:none!important}
   html{scroll-behavior:auto}
 }
+
+/* Background music control */
+.music-toggle{
+  position:fixed;
+  right:max(16px, env(safe-area-inset-right));
+  bottom:max(18px, env(safe-area-inset-bottom));
+  z-index:90;
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:44px;
+  padding:10px 15px;
+  border:1px solid rgba(241,234,223,.55);
+  border-radius:999px;
+  background:rgba(27,19,16,.94);
+  color:var(--wool);
+  font-family:var(--f-display);
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  box-shadow:0 5px 18px rgba(0,0,0,.22);
+  cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
+}
+.music-toggle span:first-child{color:var(--ochre);font-size:18px;line-height:1}
+.music-toggle:focus-visible{outline:2px solid var(--ochre);outline-offset:3px}
+
 </style>
 
 <style>
@@ -276,7 +303,17 @@ body{ max-width: var(--invite-width); margin: 0 auto; min-height: 100vh; box-sha
 }
 </style>
 </head>
-<body>
+\1
+
+<audio id="backgroundMusic" loop preload="auto">
+  <source src="audio/umgidi-music.mp3" type="audio/mpeg">
+</audio>
+<button id="musicToggle" class="music-toggle" type="button"
+        aria-label="Play background music" aria-pressed="false">
+  <span aria-hidden="true">♫</span>
+  <span id="musicToggleText">Play music</span>
+</button>
+
 <div id="envelope" role="button" tabindex="0" aria-label="Vula isimemo · Open the invitation">
   <div class="inside"></div>
   <div class="card" aria-hidden="true">
@@ -575,8 +612,40 @@ document.body.classList.add("locked");
 paintEnvelope();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{document.getElementById("seal").innerHTML=sealSVG()});
 let resizeT;window.addEventListener("resize",()=>{if(env.isConnected&&!env.classList.contains("open")){clearTimeout(resizeT);resizeT=setTimeout(paintEnvelope,200)}});
+const backgroundMusic=document.getElementById("backgroundMusic");
+const musicToggle=document.getElementById("musicToggle");
+const musicToggleText=document.getElementById("musicToggleText");
+
+function syncMusicControl(){
+  const playing=!backgroundMusic.paused;
+  musicToggleText.textContent=playing?"Pause music":"Play music";
+  musicToggle.setAttribute("aria-label",playing?"Pause background music":"Play background music");
+  musicToggle.setAttribute("aria-pressed",playing?"true":"false");
+}
+function startBackgroundMusic(){
+  backgroundMusic.volume=0.45;
+  const attempt=backgroundMusic.play();
+  if(attempt&&typeof attempt.then==="function"){
+    attempt.then(syncMusicControl).catch(syncMusicControl);
+  }else{
+    syncMusicControl();
+  }
+}
+musicToggle.addEventListener("click",e=>{
+  e.stopPropagation();
+  if(backgroundMusic.paused){
+    startBackgroundMusic();
+  }else{
+    backgroundMusic.pause();
+    syncMusicControl();
+  }
+});
+backgroundMusic.addEventListener("play",syncMusicControl);
+backgroundMusic.addEventListener("pause",syncMusicControl);
+
 function openEnvelope(){
   if(env.classList.contains("open")||env.classList.contains("press"))return;
+  startBackgroundMusic();
   const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
   env.classList.add("press");
   setTimeout(()=>env.classList.add("open"),reduce?0:180);
