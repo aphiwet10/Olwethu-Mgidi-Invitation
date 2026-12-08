@@ -547,9 +547,9 @@ body.locked .scroll-nav{opacity:0;pointer-events:none;transform:translateY(12px)
 const EVENT = window.EVENT || {};
 
 
-/* ---------- Xhosa beadwork: aligned to the envelope's V-shaped seams ---------- */
+/* ---------- Xhosa beadwork: seamless V-shaped seams ---------- */
 function paintPearlTrim(canvas, points, options={}){
-  if(!canvas) return;
+  if(!canvas || points.length < 3) return;
   const dpr=Math.min(window.devicePixelRatio||1,2);
   const w=canvas.clientWidth, h=canvas.clientHeight;
   if(!w||!h) return;
@@ -584,18 +584,102 @@ function paintPearlTrim(canvas, points, options={}){
   ];
   const palette={B:C.black, W:C.white, O:C.ochre, T:C.terra, U:C.blue};
 
-  for(let i=0;i<points.length-1;i++){
-    const a=points[i], b=points[i+1];
-    const len=Math.hypot(b.x-a.x,b.y-a.y), ang=Math.atan2(b.y-a.y,b.x-a.x);
+  // Extend the outer ends beyond the viewport edges so there is never an end gap
+  const bleed=48;
+  const p0=points[0], p1=points[1], p2=points[2];
+  const ang1=Math.atan2(p1.y-p0.y, p1.x-p0.x);
+  const ang2=Math.atan2(p2.y-p1.y, p2.x-p1.x);
+
+  const extStart={x:p0.x - Math.cos(ang1)*bleed, y:p0.y - Math.sin(ang1)*bleed};
+  const extEnd={x:p2.x + Math.cos(ang2)*bleed, y:p2.y + Math.sin(ang2)*bleed};
+
+  // Helper to get offset line points for a mitered V-band
+  function offsetPoint(pt, ang, dist){
+    return {x: pt.x - Math.sin(ang)*dist, y: pt.y + Math.cos(ang)*dist};
+  }
+  function lineIntersect(a1, a2, b1, b2){
+    const d=(a1.x-a2.x)*(b1.y-b2.y)-(a1.y-a2.y)*(b1.x-b2.x);
+    if(Math.abs(d)<1e-4) return a2;
+    const t=((a1.x-b1.x)*(b1.y-b2.y)-(a1.y-b1.y)*(b1.x-b2.x))/d;
+    return {x:a1.x+t*(a2.x-a1.x), y:a1.y+t*(a2.y-a1.y)};
+  }
+
+  const topOff=off - H/2;
+  const botOff=off + H/2;
+
+  const t0=offsetPoint(extStart, ang1, topOff);
+  const t1a=offsetPoint(p1, ang1, topOff);
+  const t1b=offsetPoint(p1, ang2, topOff);
+  const t2=offsetPoint(extEnd, ang2, topOff);
+  const topCorner=lineIntersect(t0, t1a, t1b, t2);
+
+  const b0=offsetPoint(extStart, ang1, botOff);
+  const b1a=offsetPoint(p1, ang1, botOff);
+  const b1b=offsetPoint(p1, ang2, botOff);
+  const b2=offsetPoint(extEnd, ang2, botOff);
+  const botCorner=lineIntersect(b0, b1a, b1b, b2);
+
+  // Clip to one unified, mitered V-band polygon so both halves meet with zero center gap
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(t0.x, t0.y);
+  ctx.lineTo(topCorner.x, topCorner.y);
+  ctx.lineTo(t2.x, t2.y);
+  ctx.lineTo(b2.x, b2.y);
+  ctx.lineTo(botCorner.x, botCorner.y);
+  ctx.lineTo(b0.x, b0.y);
+  ctx.closePath();
+
+  // Subtle drop shadow under the entire V-band
+  ctx.save();
+  ctx.shadowColor="rgba(15,6,2,.55)";
+  ctx.shadowBlur=6;
+  ctx.shadowOffsetY=2;
+  ctx.fillStyle=C.black;
+  ctx.fill();
+  ctx.restore();
+
+  ctx.clip();
+
+   // Draw left wing (p0 -> p1) right-side-up, stepping backward from center p1 so pattern mirrors cleanly
+  const drawLeftWing=(leftPt, centerPt)=>{
+    const len=Math.hypot(centerPt.x-leftPt.x, centerPt.y-leftPt.y);
+    const ang=Math.atan2(centerPt.y-leftPt.y, centerPt.x-leftPt.x);
     ctx.save();
-    ctx.translate(a.x,a.y); ctx.rotate(ang); ctx.translate(0,off);
-    ctx.beginPath(); ctx.rect(0,-H/2,len,H); ctx.clip();
+    ctx.translate(leftPt.x, leftPt.y);
+    ctx.rotate(ang);
+    ctx.translate(0, off);
 
-    ctx.shadowColor="rgba(15,6,2,.55)"; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
-    ctx.fillStyle=C.black; ctx.fillRect(0,-H/2,len,H);
-    ctx.shadowColor="transparent";
+    const cols=Math.ceil((len+bleed)/beadW)+2;
+    for(let c=0;c<cols;c++){
+      const patCol=c%12;
+      const x=len - (c+1)*beadW;
+      for(let r=0;r<rows;r++){
+        const code=motif[r][patCol];
+        const y=-H/2 + r*beadH;
+        ctx.fillStyle=palette[code];
+        ctx.beginPath();
+        if(ctx.roundRect){
+          ctx.roundRect(x+0.35, y+0.35, beadW-0.7, beadH-0.7, 1.3);
+        } else {
+          ctx.rect(x+0.35, y+0.35, beadW-0.7, beadH-0.7);
+        }
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  };
 
-    const cols=Math.ceil(len/beadW)+2;
+  // Draw right wing (p1 -> p2) stepping forward from center p1
+  const drawRightWing=(centerPt, rightPt)=>{
+    const len=Math.hypot(rightPt.x-centerPt.x, rightPt.y-centerPt.y);
+    const ang=Math.atan2(rightPt.y-centerPt.y, rightPt.x-centerPt.x);
+    ctx.save();
+    ctx.translate(centerPt.x, centerPt.y);
+    ctx.rotate(ang);
+    ctx.translate(0, off);
+
+    const cols=Math.ceil((len+bleed)/beadW)+2;
     for(let c=0;c<cols;c++){
       const patCol=c%12;
       const x=c*beadW;
@@ -605,16 +689,22 @@ function paintPearlTrim(canvas, points, options={}){
         ctx.fillStyle=palette[code];
         ctx.beginPath();
         if(ctx.roundRect){
-          ctx.roundRect(x+0.4, y+0.4, beadW-0.8, beadH-0.8, 1.4);
+          ctx.roundRect(x+0.35, y+0.35, beadW-0.7, beadH-0.7, 1.3);
         } else {
-          ctx.rect(x+0.4, y+0.4, beadW-0.8, beadH-0.8);
+          ctx.rect(x+0.35, y+0.35, beadW-0.7, beadH-0.7);
         }
         ctx.fill();
       }
     }
     ctx.restore();
-  }
+  };
+
+  drawLeftWing(extStart, p1);
+  drawRightWing(p1, extEnd);
+
+  ctx.restore();
 }
+
 
 function paintEnvelopePearls(){
   const flap=document.getElementById("pearlFlap");
@@ -625,19 +715,19 @@ function paintEnvelopePearls(){
   const bw=body.clientWidth, bh=body.clientHeight;
   const H=Math.max(18,Math.min(28,fw*0.058));
 
-  // Xhosa beadwork follows the flap's lower V-shaped edge
+  // Flap: mitered V-band sits flush above the flap's lower V edge
   paintPearlTrim(flap,[
     {x:0,y:fh*.53},
     {x:fw*.50,y:fh*.62},
     {x:fw,y:fh*.47}
-  ],{height:H,offset:-(H/2+2)});
+  ],{height:H,offset:-(H/2+1)});
 
-  // Second Xhosa beadwork band follows the pocket's upper V seam
+  // Pocket: mitered V-band sits flush below the pocket's upper V seam
   paintPearlTrim(body,[
     {x:0,y:bh*.30},
     {x:bw*.50,y:bh*.45},
     {x:bw,y:bh*.30}
-  ],{height:H*0.92,offset:(H*0.92)/2+2});
+  ],{height:H*0.92,offset:(H*0.92)/2+1});
 }
 
 /* Traditional brown burlap / old sack seal with "OV" initials */
