@@ -354,6 +354,23 @@ body{ max-width: var(--invite-width); margin: 0 auto; min-height: 100vh; box-sha
   left:  max(0px, calc(50% - var(--invite-width) / 2));
   right: max(0px, calc(50% - var(--invite-width) / 2));
 }
+/* ---------- Scroll guide ---------- */
+section[id], footer.end{scroll-margin-top:56px}
+.scroll-nav{position:fixed;left:max(14px, env(safe-area-inset-left));bottom:max(18px, env(safe-area-inset-bottom));z-index:90;
+  display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 5px;
+  border:1px solid rgba(241,234,223,.55);border-radius:999px;background:rgba(27,19,16,.94);box-shadow:0 5px 18px rgba(0,0,0,.22);
+  transition:opacity .5s ease, transform .5s ease}
+body.locked .scroll-nav{opacity:0;pointer-events:none;transform:translateY(12px)}
+.scroll-nav button{width:34px;height:30px;display:grid;place-items:center;background:none;border:0;padding:0;cursor:pointer;color:var(--ochre);-webkit-tap-highlight-color:transparent;transition:opacity .3s}
+.scroll-nav button svg{width:18px;height:18px}
+.scroll-nav button:focus-visible{outline:2px solid var(--ochre);outline-offset:2px;border-radius:50%}
+.scroll-nav button:disabled{opacity:.22;cursor:default}
+#navDown:not(:disabled) svg{animation:navBobDown 1.5s ease-in-out infinite}
+#navUp:not(:disabled) svg{animation:navBobUp 1.5s ease-in-out infinite}
+@keyframes navBobDown{0%,100%{transform:translateY(-2px);opacity:.6}50%{transform:translateY(3px);opacity:1}}
+@keyframes navBobUp{0%,100%{transform:translateY(2px);opacity:.6}50%{transform:translateY(-3px);opacity:1}}
+.scroll-nav .hint{writing-mode:vertical-rl;text-orientation:mixed;transform:rotate(180deg);font-family:var(--f-display);font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--wool);padding:4px 0;white-space:nowrap;cursor:pointer}
+
 </style>
 </head>
 <body>
@@ -366,6 +383,17 @@ body{ max-width: var(--invite-width); margin: 0 auto; min-height: 100vh; box-sha
   <span aria-hidden="true">♫</span>
   <span id="musicToggleText">Play music</span>
 </button>
+
+<nav class="scroll-nav" id="scrollNav" aria-label="Page navigation">
+  <button type="button" id="navUp" aria-label="Scroll up">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg>
+  </button>
+  <span class="hint" id="navHint">Scroll down</span>
+  <button type="button" id="navDown" aria-label="Scroll down">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+  </button>
+</nav>
+
 
 <div id="envelope" role="button" tabindex="0" aria-label="Vula isimemo · Open the invitation">
   <div class="inside"></div>
@@ -519,7 +547,7 @@ body{ max-width: var(--invite-width); margin: 0 auto; min-height: 100vh; box-sha
 const EVENT = window.EVENT || {};
 
 
-/* ---------- pearl beadwork: aligned to the envelope's V-shaped seams ---------- */
+/* ---------- Xhosa beadwork: aligned to the envelope's V-shaped seams ---------- */
 function paintPearlTrim(canvas, points, options={}){
   if(!canvas) return;
   const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -530,76 +558,62 @@ function paintPearlTrim(canvas, points, options={}){
   canvas.height=Math.round(h*dpr);
   const ctx=canvas.getContext("2d");
   ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
 
-  const {spacing=23, offset=0, size=3.2, seed=29}=options;
-  let state=seed>>>0;
-  const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296};
-
-  // Build a measured path so the beads follow the actual V seam rather than
-  // appearing as randomly scattered dots.
-  const segments=[];
-  let total=0;
-  for(let i=0;i<points.length-1;i++){
-    const a=points[i], b=points[i+1];
-    const len=Math.hypot(b.x-a.x,b.y-a.y);
-    segments.push({a,b,len,start:total});
-    total+=len;
-  }
-
-  const drawBead=(x,y,r,phase)=>{
-    // Warm ivory pearl with the same dimensional rose-beige shading as the
-    // earlier cowhide version.
-    ctx.save();
-    ctx.shadowColor="rgba(40,10,0,.48)";
-    ctx.shadowBlur=4;
-    ctx.shadowOffsetY=2;
-    const g=ctx.createRadialGradient(x-r*.36,y-r*.42,r*.08,x,y,r);
-    g.addColorStop(0,"#ffffff");
-    g.addColorStop(.32,"#fff8f3");
-    g.addColorStop(.68,"#ead6d0");
-    g.addColorStop(.9,"#d2b4ac");
-    g.addColorStop(1,"#a98a82");
-    ctx.fillStyle=g;
-    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    ctx.restore();
-
-    // Small animated specular glint on selected beads.
-    const twinkle=.18+.62*(.5+.5*Math.sin(performance.now()/850+phase));
-    ctx.save();
-    ctx.globalAlpha=twinkle;
-    ctx.fillStyle="rgba(255,255,255,.95)";
-    ctx.beginPath();ctx.arc(x-r*.34,y-r*.38,Math.max(.65,r*.19),0,Math.PI*2);ctx.fill();
-    ctx.restore();
+  const H=options.height||22;
+  const off=options.offset||0;
+  const C={
+    black:"#181210",
+    white:"#f7f2e8",
+    ochre:"#d4963b",
+    terra:"#9e3b24",
+    blue:"#2c6e7f"
   };
 
-  function frame(){
-    if(!canvas.isConnected) return;
-    state=seed>>>0; // keep bead sizing and spacing stable between shimmer frames
-    ctx.clearRect(0,0,w,h);
-    const now=performance.now();
-    // A close, neat strand with slight spacing variation for a hand-finished look.
-    for(let distance=offset;distance<total;distance+=spacing){
-      const seg=segments.find(s=>distance>=s.start&&distance<=s.start+s.len) || segments[segments.length-1];
-      const t=Math.max(0,Math.min(1,(distance-seg.start)/seg.len));
-      const x=seg.a.x+(seg.b.x-seg.a.x)*t;
-      const y=seg.a.y+(seg.b.y-seg.a.y)*t;
-      const r=size*(.91+rand()*.18);
-      drawBead(x,y,r,distance*.08);
-    }
-    // A second, finer row is inset slightly from the main strand.
-    if(options.double){
-      for(let distance=spacing*.5;distance<total;distance+=spacing*1.9){
-        const seg=segments.find(s=>distance>=s.start&&distance<=s.start+s.len) || segments[segments.length-1];
-        const t=Math.max(0,Math.min(1,(distance-seg.start)/seg.len));
-        const x=seg.a.x+(seg.b.x-seg.a.x)*t;
-        const y=seg.a.y+(seg.b.y-seg.a.y)*t;
-        drawBead(x,y,size*.56,distance*.11+1.7);
+  const rows=7;
+  const beadH=H/rows;
+  const beadW=beadH*1.15;
+  const motif=[
+    "BBBBBBBBBBBB",
+    "WOOOWWWWWWOO",
+    "BTTWOBBBBWTT",
+    "BTUWTBBBBWTU",
+    "BTTWOBBBBWTT",
+    "WOOOWWWWWWOO",
+    "BBBBBBBBBBBB"
+  ];
+  const palette={B:C.black, W:C.white, O:C.ochre, T:C.terra, U:C.blue};
+
+  for(let i=0;i<points.length-1;i++){
+    const a=points[i], b=points[i+1];
+    const len=Math.hypot(b.x-a.x,b.y-a.y), ang=Math.atan2(b.y-a.y,b.x-a.x);
+    ctx.save();
+    ctx.translate(a.x,a.y); ctx.rotate(ang); ctx.translate(0,off);
+    ctx.beginPath(); ctx.rect(0,-H/2,len,H); ctx.clip();
+
+    ctx.shadowColor="rgba(15,6,2,.55)"; ctx.shadowBlur=6; ctx.shadowOffsetY=2;
+    ctx.fillStyle=C.black; ctx.fillRect(0,-H/2,len,H);
+    ctx.shadowColor="transparent";
+
+    const cols=Math.ceil(len/beadW)+2;
+    for(let c=0;c<cols;c++){
+      const patCol=c%12;
+      const x=c*beadW;
+      for(let r=0;r<rows;r++){
+        const code=motif[r][patCol];
+        const y=-H/2 + r*beadH;
+        ctx.fillStyle=palette[code];
+        ctx.beginPath();
+        if(ctx.roundRect){
+          ctx.roundRect(x+0.4, y+0.4, beadW-0.8, beadH-0.8, 1.4);
+        } else {
+          ctx.rect(x+0.4, y+0.4, beadW-0.8, beadH-0.8);
+        }
+        ctx.fill();
       }
     }
-    canvas._pearlFrame=requestAnimationFrame(frame);
+    ctx.restore();
   }
-  cancelAnimationFrame(canvas._pearlFrame||0);
-  frame();
 }
 
 function paintEnvelopePearls(){
@@ -609,44 +623,65 @@ function paintEnvelopePearls(){
 
   const fw=flap.clientWidth, fh=flap.clientHeight;
   const bw=body.clientWidth, bh=body.clientHeight;
+  const H=Math.max(18,Math.min(28,fw*0.058));
 
-  // Fine pearl trim follows the flap's lower V-shaped edge, kept just inside
-  // the terracotta surface so the beads do not spill beyond the clipped edge.
+  // Xhosa beadwork follows the flap's lower V-shaped edge
   paintPearlTrim(flap,[
-    {x:fw*.025,y:fh*.525},
-    {x:fw*.50,y:fh*.612},
-    {x:fw*.975,y:fh*.465}
-  ],{spacing:22,size:3.1,seed:29,double:true});
+    {x:0,y:fh*.53},
+    {x:fw*.50,y:fh*.62},
+    {x:fw,y:fh*.47}
+  ],{height:H,offset:-(H/2+2)});
 
-  // The pocket receives a second, slightly smaller strand along its exposed
-  // upper V seam. It becomes visible naturally as the flap opens.
+  // Second Xhosa beadwork band follows the pocket's upper V seam
   paintPearlTrim(body,[
-    {x:bw*.025,y:bh*.315},
-    {x:bw*.50,y:bh*.448},
-    {x:bw*.975,y:bh*.315}
-  ],{spacing:25,size:2.8,seed:41,double:false});
+    {x:0,y:bh*.30},
+    {x:bw*.50,y:bh*.45},
+    {x:bw,y:bh*.30}
+  ],{height:H*0.92,offset:(H*0.92)/2+2});
 }
 
-/* gold circular seal (unchanged) */
+/* Traditional brown burlap / old sack seal with "OV" initials */
 function sealSVG(){
-  let d="";const N=200;
-  for(let i=0;i<=N;i++){const th=i/N*Math.PI*2,rr=100+5.5*Math.sin(th*21)+3*Math.sin(th*7+1)+2.5*Math.sin(th*3+.4);d+=(i?"L":"M")+(120+rr*Math.cos(th)).toFixed(1)+" "+(120+rr*Math.sin(th)).toFixed(1)}
-  return `<svg viewBox="0 0 240 240" aria-hidden="true"><defs>
-<radialGradient id="sg1" cx="36%" cy="30%" r="78%"><stop offset="0" stop-color="#f8c9a4"/><stop offset=".32" stop-color="#d88f5e"/><stop offset=".72" stop-color="#a8572f"/><stop offset="1" stop-color="#77341a"/></radialGradient>
-<radialGradient id="sg2" cx="62%" cy="68%" r="75%"><stop offset="0" stop-color="#eeac80"/><stop offset=".55" stop-color="#c47443"/><stop offset="1" stop-color="#8a4321"/></radialGradient>
-<linearGradient id="sg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6d0"/><stop offset="1" stop-color="#e09a6a"/></linearGradient>
-<filter id="sgEmb" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="-1.6" stdDeviation=".5" flood-color="#5a200a" flood-opacity=".9"/><feDropShadow dx="0" dy="1.6" stdDeviation=".6" flood-color="#fff0e2" flood-opacity=".55"/></filter>
-<filter id="sgSh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#2a0e04" flood-opacity=".6"/></filter>
-</defs>
-<path d="${d}Z" fill="url(#sg1)" filter="url(#sgSh)"/>
-<circle cx="120" cy="120" r="74" fill="url(#sg2)"/>
-<circle cx="120" cy="120" r="74" fill="none" stroke="#6e2e14" stroke-opacity=".5" stroke-width="3.5"/>
-<circle cx="120" cy="120" r="78.5" fill="none" stroke="#ffd9bb" stroke-opacity=".5" stroke-width="1.6"/>
-<circle cx="120" cy="120" r="63" fill="none" stroke="#7a3518" stroke-opacity=".35" stroke-width="1" stroke-dasharray="2 3"/>
-<text x="120" y="139" text-anchor="middle" font-family="Cinzel, Georgia, serif" font-size="56" font-weight="600" letter-spacing="2" fill="url(#sg3)" filter="url(#sgEmb)">OV</text>
-<ellipse cx="86" cy="72" rx="38" ry="13" fill="#fff" opacity=".2" transform="rotate(-32 86 72)"/>
+  return `<svg viewBox="0 0 240 240" aria-hidden="true">
+  <defs>
+    <filter id="burlapEdge" x="-12%" y="-12%" width="124%" height="124%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.085" numOctaves="4" seed="11" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <pattern id="sackWeave" width="8" height="8" patternUnits="userSpaceOnUse">
+      <rect width="8" height="8" fill="#6b4426"/>
+      <path d="M0 2 H8 M0 6 H8" stroke="#4f2f17" stroke-width="1.4"/>
+      <path d="M2 0 V8 M6 0 V8" stroke="#855836" stroke-width="1.2" opacity="0.8"/>
+      <rect x="1" y="1" width="2" height="2" fill="#3c220f" opacity="0.35"/>
+      <rect x="5" y="5" width="2" height="2" fill="#966742" opacity="0.35"/>
+    </pattern>
+    <filter id="sackShadow" x="-20%" y="-20%" width="140%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="8" flood-color="#1e0b03" flood-opacity=".65"/>
+    </filter>
+    <filter id="brandedInk" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="0.6" flood-color="#9e6e47" flood-opacity="0.65"/>
+      <feDropShadow dx="0" dy="-1" stdDeviation="0.5" flood-color="#1c0d04" flood-opacity="0.9"/>
+    </filter>
+  </defs>
+
+  <g filter="url(#sackShadow)">
+    <circle cx="120" cy="120" r="94" fill="#462914" filter="url(#burlapEdge)"/>
+    <circle cx="120" cy="120" r="89" fill="url(#sackWeave)" filter="url(#burlapEdge)"/>
+    <circle cx="120" cy="120" r="84" fill="none" stroke="#361e0d" stroke-width="6" opacity="0.45"/>
+    <circle cx="120" cy="120" r="73" fill="none" stroke="#e4d3b8" stroke-width="2.4" stroke-dasharray="7 5" opacity="0.9"/>
+    <circle cx="120" cy="120" r="68" fill="none" stroke="#2c1709" stroke-width="1.2" opacity="0.65"/>
+    <circle cx="120" cy="120" r="58" fill="#2e180a" opacity="0.38"/>
+    <text x="120" y="139" text-anchor="middle"
+          font-family="Cinzel, Georgia, serif"
+          font-size="54"
+          font-weight="600"
+          letter-spacing="4"
+          fill="#f2e6d3"
+          filter="url(#brandedInk)">OV</text>
+  </g>
 </svg>`;
 }
+
 const env=document.getElementById("envelope");
 document.getElementById("seal").innerHTML=sealSVG();
 paintEnvelopePearls();
@@ -739,6 +774,64 @@ form.addEventListener("submit",e=>{
   form.hidden=true;document.getElementById("thanks").hidden=false;
   try{window.location.href=wa}catch(e){}
 });
+/* ---------- scroll guide ---------- */
+(function(){
+  const sections=Array.from(document.querySelectorAll("section[id], footer"));
+  const upBtn=document.getElementById("navUp");
+  const downBtn=document.getElementById("navDown");
+  const hint=document.getElementById("navHint");
+  if(!sections.length||!upBtn||!downBtn||!hint) return;
+
+  function currentIndex(){
+    const mid=window.scrollY + window.innerHeight*0.42;
+    let idx=0;
+    sections.forEach((sec,i)=>{
+      if(sec.offsetTop <= mid) idx=i;
+    });
+    return idx;
+  }
+
+  function updateGuide(){
+    const idx=currentIndex();
+    const atTop=window.scrollY < 60;
+    const atBottom=(window.innerHeight + window.scrollY) >= (document.documentElement.scrollHeight - 40);
+
+    upBtn.disabled=atTop;
+    downBtn.disabled=atBottom;
+
+    if(atBottom || idx >= sections.length - 1){
+      hint.textContent="Scroll up";
+    } else {
+      hint.textContent="Scroll down";
+    }
+  }
+
+  upBtn.addEventListener("click",()=>{
+    const idx=currentIndex();
+    const targetSec=sections[Math.max(0,idx-1)];
+    if(idx===0){window.scrollTo({top:0,behavior:"smooth"});}
+    else if(targetSec){targetSec.scrollIntoView({behavior:"smooth"});}
+  });
+
+  downBtn.addEventListener("click",()=>{
+    const idx=currentIndex();
+    const targetSec=sections[Math.min(sections.length-1,idx+1)];
+    if(targetSec){targetSec.scrollIntoView({behavior:"smooth"});}
+  });
+
+  hint.addEventListener("click",()=>{
+    if(hint.textContent==="Scroll up"){
+      upBtn.click();
+    } else {
+      downBtn.click();
+    }
+  });
+
+  window.addEventListener("scroll",updateGuide,{passive:true});
+  window.addEventListener("resize",updateGuide,{passive:true});
+  updateGuide();
+})();
+
 </script>
 
 </body>
